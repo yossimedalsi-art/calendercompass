@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebaseAdmin";
-import { getPublicSettings } from "@/lib/booking-core";
+import { getPublicSettings, bookAppointment } from "@/lib/booking-core";
 import type { SystemSettings } from "@/lib/settings";
 import { requireAdmin } from "@/lib/adminAuth";
 
@@ -78,6 +78,29 @@ export async function POST(request: Request) {
           return apptRef.id;
         });
         return NextResponse.json({ id });
+      } catch (error) {
+        if (error instanceof Error && error.message === "SLOT_TAKEN") {
+          return NextResponse.json({ error: "השעה הזו תפוסה" }, { status: 409 });
+        }
+        throw error;
+      }
+    }
+
+    if (body.action === "book-client") {
+      const { date, time, name, phone, serviceId } = body;
+      if (!date || !time || !name || !phone) {
+        return NextResponse.json({ error: "חסרים פרטים" }, { status: 400 });
+      }
+      try {
+        const result = await bookAppointment({
+          date, time,
+          name: String(name).trim(),
+          phone: String(phone).trim(),
+          serviceId: serviceId ? String(serviceId) : undefined,
+          topic: "",
+          bypassLeadTime: true,
+        });
+        return NextResponse.json(result);
       } catch (error) {
         if (error instanceof Error && error.message === "SLOT_TAKEN") {
           return NextResponse.json({ error: "השעה הזו תפוסה" }, { status: 409 });

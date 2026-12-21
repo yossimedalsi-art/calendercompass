@@ -204,6 +204,7 @@ export interface BookingInput {
   topic: string;
   durationMinutes?: number;
   serviceId?: string;
+  bypassLeadTime?: boolean; // admin booking a follow-up for a client
 }
 
 // Normalize an Israeli phone to local 05xxxxxxxx form so the same person
@@ -251,7 +252,7 @@ export async function bookAppointment(data: BookingInput): Promise<BookingResult
   const [h, m] = time.split(':').map(Number);
   const startMin = h * 60 + m;
   const { y, m: month, d, dayOfWeek } = parseDateString(date);
-  if (isWithinMinLeadTime(y, month, d, startMin)) throw new Error("TOO_SOON");
+  if (!data.bypassLeadTime && isWithinMinLeadTime(y, month, d, startMin)) throw new Error("TOO_SOON");
 
   const db = getAdminDb();
   const settings = await getPublicSettings();

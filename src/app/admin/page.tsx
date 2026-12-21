@@ -27,6 +27,8 @@ export default function AdminDashboard() {
   
   // Modals state
   const [showAddEvent, setShowAddEvent] = useState(false);
+  const [showBookClient, setShowBookClient] = useState(false);
+  const [bookClient, setBookClient] = useState({ clientId: "", name: "", phone: "", date: "", time: "", serviceId: "" });
   const [newEvent, setNewEvent] = useState({ date: "", time: "", title: "" });
   
   const [showNoteModal, setShowNoteModal] = useState(false);
@@ -135,6 +137,27 @@ export default function AdminDashboard() {
     }
     setShowAddEvent(false);
     setNewEvent({ date: "", time: "", title: "" });
+    fetchData();
+  };
+
+  const handleBookClient = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const chosen = clients.find((c: any) => c.id === bookClient.clientId);
+    const name = chosen ? chosen.name : bookClient.name;
+    const phone = chosen ? chosen.phone : bookClient.phone;
+    if (!name || !phone || !bookClient.date || !bookClient.time) return;
+    const res = await adminFetch("/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "book-client", name, phone, date: bookClient.date, time: bookClient.time, serviceId: bookClient.serviceId || undefined }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      alert(data.error || "שגיאה בקביעת הפגישה");
+      return;
+    }
+    setShowBookClient(false);
+    setBookClient({ clientId: "", name: "", phone: "", date: "", time: "", serviceId: "" });
     fetchData();
   };
 
@@ -305,10 +328,55 @@ export default function AdminDashboard() {
               <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 animate-in fade-in">
                 <div className="flex justify-between items-center mb-6">
                   <h2 className="text-2xl font-bold text-primary">היומן שלי</h2>
-                  <button onClick={() => setShowAddEvent(!showAddEvent)} className="flex items-center gap-2 px-4 py-2 bg-accent text-white font-bold rounded-lg hover:bg-accent/90 transition-colors">
-                    <Plus className="w-4 h-4" /> הוסף חסימה/אירוע
-                  </button>
+                  <div className="flex gap-2">
+                    <button onClick={() => setShowBookClient(!showBookClient)} className="flex items-center gap-2 px-4 py-2 bg-primary text-white font-bold rounded-lg hover:bg-primary/90 transition-colors">
+                      <Plus className="w-4 h-4" /> קבע פגישה ללקוח
+                    </button>
+                    <button onClick={() => setShowAddEvent(!showAddEvent)} className="flex items-center gap-2 px-4 py-2 bg-accent text-white font-bold rounded-lg hover:bg-accent/90 transition-colors">
+                      <Plus className="w-4 h-4" /> הוסף חסימה/אירוע
+                    </button>
+                  </div>
                 </div>
+
+                {showBookClient && (
+                  <form onSubmit={handleBookClient} className="bg-primary/5 p-6 rounded-2xl mb-8 border border-primary/10 flex flex-wrap gap-4 items-end">
+                    <div className="flex-1 min-w-[200px]">
+                      <label className="block text-sm font-medium text-primary mb-1">לקוח מהמאגר</label>
+                      <select value={bookClient.clientId} onChange={e => setBookClient({...bookClient, clientId: e.target.value})} className="w-full p-3 rounded-xl border border-white bg-white">
+                        <option value="">לקוח חדש, למלא שם וטלפון</option>
+                        {clients.map((c: any) => <option key={c.id} value={c.id}>{c.name} · {c.phone}</option>)}
+                      </select>
+                    </div>
+                    {!bookClient.clientId && (<>
+                      <div className="w-44">
+                        <label className="block text-sm font-medium text-primary mb-1">שם</label>
+                        <input type="text" required value={bookClient.name} onChange={e => setBookClient({...bookClient, name: e.target.value})} className="w-full p-3 rounded-xl border border-white" />
+                      </div>
+                      <div className="w-40">
+                        <label className="block text-sm font-medium text-primary mb-1">טלפון</label>
+                        <input type="tel" required value={bookClient.phone} onChange={e => setBookClient({...bookClient, phone: e.target.value})} className="w-full p-3 rounded-xl border border-white" dir="ltr" />
+                      </div>
+                    </>)}
+                    <div className="w-52">
+                      <label className="block text-sm font-medium text-primary mb-1">שירות</label>
+                      <select value={bookClient.serviceId} onChange={e => setBookClient({...bookClient, serviceId: e.target.value})} className="w-full p-3 rounded-xl border border-white bg-white">
+                        <option value="">לפי מחיר לקוח</option>
+                        {(settings?.services || []).map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                      </select>
+                    </div>
+                    <div className="w-44">
+                      <label className="block text-sm font-medium text-primary mb-1">תאריך</label>
+                      <input type="date" required value={bookClient.date} onChange={e => setBookClient({...bookClient, date: e.target.value})} className="w-full p-3 rounded-xl border border-white" dir="ltr" />
+                    </div>
+                    <div className="w-32">
+                      <label className="block text-sm font-medium text-primary mb-1">שעה</label>
+                      <input type="time" required value={bookClient.time} onChange={e => setBookClient({...bookClient, time: e.target.value})} className="w-full p-3 rounded-xl border border-white" dir="ltr" />
+                    </div>
+                    <button type="submit" className="px-6 py-3 bg-primary text-white font-bold rounded-xl hover:bg-primary/90 h-[50px]">
+                      קבע ושלח אישור SMS
+                    </button>
+                  </form>
+                )}
 
                 {showAddEvent && (
                   <form onSubmit={handleAddPrivateEvent} className="bg-primary/5 p-6 rounded-2xl mb-8 border border-primary/10 flex flex-wrap gap-4 items-end">
