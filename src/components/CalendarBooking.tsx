@@ -349,16 +349,22 @@ export default function CalendarBooking() {
                     disabled={taken}
                     className={`
                       py-3 px-4 rounded-xl text-center font-medium transition-all border
-                      ${taken ? 'cursor-not-allowed text-primary/40 bg-gray-100 border-gray-200 line-through' : ''}
+                      ${taken ? 'cursor-not-allowed text-primary/35 bg-primary/5 border-transparent' : ''}
                       ${selectedTime === time && !taken ? 'bg-accent border-accent text-white shadow-md' : !taken ? 'bg-white border-primary/10 text-primary hover:border-accent hover:text-accent' : ''}
                     `}
                   >
-                    {time}{taken ? " · תפוס" : ""}
+                    {time}{taken ? <span className="block text-xs font-normal">תפוס</span> : ""}
                   </button>
                 );
               })
             )}
           </div>
+
+          {whatsappLink && (
+            <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="mt-4 block text-center px-5 py-3 bg-green-600 text-white font-bold rounded-xl shadow hover:bg-green-700 transition-colors">
+              לא מצאת שעה מתאימה? כתוב לי בוואטסאפ
+            </a>
+          )}
 
           {selectedTime && (
             <button onClick={() => setStep("details")} className="mt-6 w-full py-4 bg-primary text-white rounded-xl font-bold shadow-lg hover:bg-primary/90 transition-all hover:scale-[1.02]">

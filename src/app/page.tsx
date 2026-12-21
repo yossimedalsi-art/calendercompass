@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Phone, Mail, MapPin } from "lucide-react";
+import { MessageCircle, Mail, MapPin } from "lucide-react";
 import CalendarBooking from "@/components/CalendarBooking";
 import { getPublicSettings } from "@/lib/booking-core";
 
@@ -32,8 +32,14 @@ export default async function Home() {
       {hasContact && (
         <footer className="mt-8 flex flex-wrap items-center justify-center gap-6 text-sm text-primary/70">
           {contact?.phone && (
-            <a href={`tel:${contact.phone}`} className="flex items-center gap-2 hover:text-primary" dir="ltr">
-              <Phone className="w-4 h-4" /> {contact.phone}
+            <a
+              href={`https://wa.me/${contact.phone.replace(/\D/g, "").replace(/^0/, "972")}?text=${encodeURIComponent("היי יוסי, לא מצאתי שעה פנויה שמתאימה לי ביומן. אפשר לתאם פגישה בזמן אחר?")}`}
+              target="_blank" rel="noopener noreferrer"
+              className="flex items-center gap-2 px-6 py-3 bg-green-600 text-white font-bold rounded-full shadow-md hover:bg-green-700 hover:shadow-lg transition-all"
+            >
+              <MessageCircle className="w-5 h-5" />
+              לא מצאת שעה מתאימה? כתוב לי בוואטסאפ
+              <span dir="ltr" className="font-normal opacity-90">{contact.phone}</span>
             </a>
           )}
           {contact?.email && (
