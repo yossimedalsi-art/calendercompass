@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     }
     if (message === "TOO_SOON") {
       return NextResponse.json(
-        { error: "יש לקבוע פגישה לפחות 25 שעות מראש. בחר/י שעה מאוחרת יותר." },
+        { error: "יש לקבוע פגישה לפחות 24 שעות מראש. בחר/י שעה מאוחרת יותר." },
         { status: 409 }
       );
     }

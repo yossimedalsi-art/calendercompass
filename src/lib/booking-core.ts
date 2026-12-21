@@ -41,10 +41,9 @@ function parseDateString(dateStr: string) {
   return { y, m, d, noonUtc, dayOfWeek };
 }
 
-// Clients must book at least this many hours ahead. 25 (not 36) so tomorrow
-// afternoon is bookable, today always looks full, and the reminder exactly
-// 24 hours before still has time to go out. Yossi, 2026-12-21.
-const MIN_LEAD_HOURS = 25;
+// Clients must book at least this many hours ahead. 24 (not the old 36) so
+// tomorrow afternoon is bookable and today always looks full. Yossi, 2026-12-21.
+const MIN_LEAD_HOURS = 24;
 
 // Both sides of the lead-time check are expressed as a "fake UTC" timestamp
 // built from Israel wall-clock components, so the comparison is correct
