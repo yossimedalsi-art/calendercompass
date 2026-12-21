@@ -402,6 +402,15 @@ export default function AdminDashboard() {
             )}
 
             {/* TAB: SETTINGS */}
+            {activeTab === "settings" && !settings && (
+              <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 max-w-4xl">
+                <h2 className="text-2xl font-bold text-primary mb-4">הגדרות מערכת</h2>
+                <p className="text-primary/70 mb-6">ההגדרות לא נטענו. נסה לטעון שוב.</p>
+                <button onClick={fetchData} className="px-6 py-3 bg-primary text-white font-bold rounded-xl hover:bg-primary/90">
+                  טען הגדרות שוב
+                </button>
+              </div>
+            )}
             {activeTab === "settings" && settings && (
               <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 animate-in fade-in max-w-4xl">
                 <div className="flex justify-between items-center mb-8">
