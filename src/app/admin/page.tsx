@@ -474,14 +474,14 @@ export default function AdminDashboard() {
                   {/* Working Hours */}
                   <section>
                     <h3 className="text-xl font-bold text-primary mb-4 border-b border-gray-100 pb-2">שעות פעילות וימי עבודה</h3>
-                    <p className="text-sm text-primary/60 mb-6">הגדר באילו שעות ניתן לקבוע פגישות בכל יום בשבוע. סימון "סגור" יחסום את היום לחלוטין.</p>
+                    <p className="text-sm text-primary/60 mb-6">הגדר באילו שעות היומן פתוח בכל יום בשבוע. שעות תפוסות קבועות יוצגו ללקוח כתפוסות, לא כסגורות. סימון כיבוי "פתוח" יחסום את היום לחלוטין.</p>
                     
                     <div className="grid gap-4">
                       {Object.keys(settings.schedule).map((dayIndexStr) => {
                         const dayIndex = parseInt(dayIndexStr);
                         const schedule = settings.schedule[dayIndex];
                         return (
-                          <div key={dayIndex} className="flex items-center gap-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
+                          <div key={dayIndex} className="flex flex-wrap items-center gap-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
                             <div className="w-24 font-bold text-primary">{DAYS_HE[dayIndex]}</div>
                             
                             <label className="flex items-center gap-2 cursor-pointer">
@@ -533,6 +533,26 @@ export default function AdminDashboard() {
                             ) : (
                               <div className="mr-auto text-primary/40 font-medium text-sm bg-gray-200/50 px-4 py-2 rounded-lg">
                                 סגור ביום זה
+                              </div>
+                            )}
+                            {schedule.active && (
+                              <div className="w-full flex flex-wrap items-center gap-2 pt-2 border-t border-gray-100">
+                                <span className="text-xs font-bold text-primary/60">שעות תפוסות קבועות:</span>
+                                {(schedule.blocked || []).map((win, wi) => (
+                                  <span key={wi} className="flex items-center gap-1 bg-gray-200/70 rounded-lg px-2 py-1">
+                                    <input type="time" value={win.start} dir="ltr" className="bg-transparent outline-none text-sm"
+                                      onChange={(e) => { const ns = {...settings}; ns.schedule[dayIndex].blocked![wi].start = e.target.value; setSettings(ns); }} />
+                                    <span>-</span>
+                                    <input type="time" value={win.end} dir="ltr" className="bg-transparent outline-none text-sm"
+                                      onChange={(e) => { const ns = {...settings}; ns.schedule[dayIndex].blocked![wi].end = e.target.value; setSettings(ns); }} />
+                                    <button className="text-red-400 px-1" title="מחק חסימה"
+                                      onClick={() => { const ns = {...settings}; ns.schedule[dayIndex].blocked!.splice(wi, 1); setSettings(ns); }}>×</button>
+                                  </span>
+                                ))}
+                                <button className="text-xs text-accent font-bold hover:underline"
+                                  onClick={() => { const ns = {...settings}; if (!ns.schedule[dayIndex].blocked) ns.schedule[dayIndex].blocked = []; ns.schedule[dayIndex].blocked!.push({ start: "10:00", end: "13:00" }); setSettings(ns); }}>
+                                  + הוסף שעות תפוסות
+                                </button>
                               </div>
                             )}
                           </div>

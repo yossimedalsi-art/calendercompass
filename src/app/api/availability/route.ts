@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { getAvailableSlots } from "@/lib/booking-core";
+import { getDaySlots } from "@/lib/booking-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Public: returns only free slot times for a date. No appointment PII leaves the server.
+// Public: returns every slot in opening hours marked free or occupied.
+// Occupied slots are shown as תפוס. No appointment PII leaves the server.
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -13,8 +14,9 @@ export async function GET(request: Request) {
     if (!date) {
       return NextResponse.json({ error: "missing date" }, { status: 400 });
     }
-    const slots = await getAvailableSlots(date, duration);
-    return NextResponse.json({ slots });
+    const allSlots = await getDaySlots(date, duration);
+    const slots = allSlots.filter((s) => s.available).map((s) => s.time);
+    return NextResponse.json({ slots, allSlots });
   } catch (error) {
     console.error("GET /api/availability error:", error);
     return NextResponse.json({ error: "Failed to load availability" }, { status: 500 });

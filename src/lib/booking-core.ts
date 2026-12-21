@@ -116,10 +116,34 @@ function isSlotFree(
   return true;
 }
 
-export async function getAvailableSlots(
+function addBlockedWindows(
+  blockedMinutes: Set<number>,
+  occupiedMinutes: Set<number>,
+  settings: SystemSettings,
+  dayOfWeek: number
+) {
+  for (const win of settings.schedule[dayOfWeek]?.blocked || []) {
+    const [sh, sm] = win.start.split(":").map(Number);
+    const [eh, em] = win.end.split(":").map(Number);
+    for (let min = sh * 60 + sm; min < eh * 60 + em; min++) {
+      blockedMinutes.add(min);
+      occupiedMinutes.add(min);
+    }
+  }
+}
+
+export interface DaySlot {
+  time: string;
+  available: boolean;
+}
+
+// All slots in the day's opening hours, each marked free or occupied.
+// Occupied includes real appointments and recurring blocked windows, which
+// Yossi wants shown as תפוס (occupied), not as closed or hidden.
+export async function getDaySlots(
   dateStr: string,
   durationMinutes = 60
-): Promise<string[]> {
+): Promise<DaySlot[]> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return [];
 
   const { y, m: month, d, noonUtc, dayOfWeek } = parseDateString(dateStr);
@@ -138,6 +162,7 @@ export async function getAvailableSlots(
     snap.docs.map((doc) => doc.data() as { time?: string; durationMinutes?: number }),
     settings
   );
+  addBlockedWindows(blockedMinutes, occupiedMinutes, settings, dayOfWeek);
   const candidateBuffer = bufferForDuration(durationMinutes, settings);
 
   const [startHour, startMin] = daySchedule.start.split(":").map(Number);
@@ -145,7 +170,7 @@ export async function getAvailableSlots(
   let cur = startHour * 60 + startMin;
   const end = endHour * 60 + endMin;
 
-  const slots: string[] = [];
+  const slots: DaySlot[] = [];
   while (cur + durationMinutes <= end) {
     const h = String(Math.floor(cur / 60)).padStart(2, "0");
     const mm = String(cur % 60).padStart(2, "0");
@@ -155,10 +180,18 @@ export async function getAvailableSlots(
       !isWithinMinLeadTime(y, month, d, cur) &&
       isSlotFree(cur, durationMinutes, candidateBuffer, blockedMinutes, occupiedMinutes);
 
-    if (isAvailable) slots.push(t);
+    slots.push({ time: t, available: isAvailable });
     cur += durationMinutes;
   }
   return slots;
+}
+
+export async function getAvailableSlots(
+  dateStr: string,
+  durationMinutes = 60
+): Promise<string[]> {
+  const slots = await getDaySlots(dateStr, durationMinutes);
+  return slots.filter((s) => s.available).map((s) => s.time);
 }
 
 export interface BookingInput {
@@ -216,7 +249,7 @@ export async function bookAppointment(data: BookingInput): Promise<BookingResult
   const durationMinutes = data.durationMinutes || 60;
   const [h, m] = time.split(':').map(Number);
   const startMin = h * 60 + m;
-  const { y, m: month, d } = parseDateString(date);
+  const { y, m: month, d, dayOfWeek } = parseDateString(date);
   if (isWithinMinLeadTime(y, month, d, startMin)) throw new Error("TOO_SOON");
 
   const db = getAdminDb();
@@ -268,6 +301,7 @@ export async function bookAppointment(data: BookingInput): Promise<BookingResult
       dayApptsSnap.docs.map((doc) => doc.data() as { time?: string; durationMinutes?: number }),
       settings
     );
+    addBlockedWindows(blockedMinutes, occupiedMinutes, settings, dayOfWeek);
     const candidateBuffer = bufferForDuration(durationMinutes, settings);
     if (!isSlotFree(startMin, durationMinutes, candidateBuffer, blockedMinutes, occupiedMinutes)) {
       throw new Error("SLOT_TAKEN");

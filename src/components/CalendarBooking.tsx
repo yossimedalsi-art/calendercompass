@@ -23,7 +23,7 @@ export default function CalendarBooking() {
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   
-  const [availableTimes, setAvailableTimes] = useState<string[]>([]);
+  const [daySlots, setDaySlots] = useState<{ time: string; available: boolean }[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -64,11 +64,11 @@ export default function CalendarBooking() {
       fetch(`/api/availability?date=${toDateStr(selectedDate)}&duration=${selectedService.durationMinutes}`)
         .then((r) => r.json())
         .then((d) => {
-          setAvailableTimes(Array.isArray(d.slots) ? d.slots : []);
+          setDaySlots(Array.isArray(d.allSlots) ? d.allSlots : (Array.isArray(d.slots) ? d.slots.map((time: string) => ({ time, available: true })) : []));
           setLoadingSlots(false);
         })
         .catch(() => {
-          setAvailableTimes([]);
+          setDaySlots([]);
           setLoadingSlots(false);
         });
     }
@@ -119,7 +119,7 @@ export default function CalendarBooking() {
           setStep("calendar");
           const r = await fetch(`/api/availability?date=${payload.date}&duration=${selectedService.durationMinutes}`);
           const dd = await r.json();
-          setAvailableTimes(Array.isArray(dd.slots) ? dd.slots : []);
+          setDaySlots(Array.isArray(dd.allSlots) ? dd.allSlots : []);
           return;
         }
         throw new Error(data.error || "Booking failed");
@@ -320,7 +320,7 @@ export default function CalendarBooking() {
               <div className="flex justify-center items-center h-32 text-primary/50">
                 <Loader2 className="w-8 h-8 animate-spin" />
               </div>
-            ) : availableTimes.length === 0 ? (
+            ) : daySlots.length === 0 ? (
               <div className="text-center text-primary/60 py-8">
                 אין שעות פנויות ביום זה.
                 {whatsappLink && (
@@ -333,7 +333,7 @@ export default function CalendarBooking() {
                 )}
               </div>
             ) : (
-              availableTimes.map((time) => {
+              daySlots.map(({ time, available }) => {
                 const isTimePast = selectedDate && isToday(selectedDate) ? (() => {
                   const [h, m] = time.split(':').map(Number);
                   const slotTime = new Date();
@@ -341,18 +341,19 @@ export default function CalendarBooking() {
                   return slotTime < new Date();
                 })() : false;
 
+                const taken = !available || isTimePast;
                 return (
                   <button
                     key={time}
-                    onClick={() => setSelectedTime(time)}
-                    disabled={isTimePast}
+                    onClick={() => !taken && setSelectedTime(time)}
+                    disabled={taken}
                     className={`
                       py-3 px-4 rounded-xl text-center font-medium transition-all border
-                      ${isTimePast ? 'opacity-40 cursor-not-allowed text-primary/40 bg-gray-100 border-gray-200' : ''}
-                      ${selectedTime === time && !isTimePast ? 'bg-accent border-accent text-white shadow-md' : !isTimePast ? 'bg-white border-primary/10 text-primary hover:border-accent hover:text-accent' : ''}
+                      ${taken ? 'cursor-not-allowed text-primary/40 bg-gray-100 border-gray-200 line-through' : ''}
+                      ${selectedTime === time && !taken ? 'bg-accent border-accent text-white shadow-md' : !taken ? 'bg-white border-primary/10 text-primary hover:border-accent hover:text-accent' : ''}
                     `}
                   >
-                    {time}
+                    {time}{taken ? " · תפוס" : ""}
                   </button>
                 );
               })

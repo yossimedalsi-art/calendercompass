@@ -10,10 +10,17 @@ export interface Service {
   originalPrice?: number; // set this higher than `price` to show a "promo" strikethrough price
 }
 
+export interface BlockedWindow {
+  start: string; // HH:mm
+  end: string;   // HH:mm
+}
+
 export interface DaySchedule {
   active: boolean;
   start: string; // HH:mm
   end: string;   // HH:mm
+  // Recurring windows shown to visitors as occupied (תפוס), not closed.
+  blocked?: BlockedWindow[];
 }
 
 export interface ContactInfo {
