@@ -1,5 +1,7 @@
 import { getApps, initializeApp, cert } from "firebase-admin/app";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
+import { getAuth, type Auth } from "firebase-admin/auth";
+import type { App } from "firebase-admin/app";
 
 // Server-only Firebase Admin SDK. Reads a service-account JSON from the
 // FIREBASE_SERVICE_ACCOUNT env var. The Admin SDK bypasses Firestore security
@@ -22,13 +24,26 @@ function getServiceAccount() {
   }
 }
 
-let cached: Firestore | null = null;
+let cachedApp: App | null = null;
+let cachedDb: Firestore | null = null;
+let cachedAuth: Auth | null = null;
 
-export function getAdminDb(): Firestore {
-  if (cached) return cached;
-  const app = getApps().length
+export function getAdminApp(): App {
+  if (cachedApp) return cachedApp;
+  cachedApp = getApps().length
     ? getApps()[0]
     : initializeApp({ credential: cert(getServiceAccount()) });
-  cached = getFirestore(app);
-  return cached;
+  return cachedApp;
+}
+
+export function getAdminDb(): Firestore {
+  if (cachedDb) return cachedDb;
+  cachedDb = getFirestore(getAdminApp());
+  return cachedDb;
+}
+
+export function getAdminAuth(): Auth {
+  if (cachedAuth) return cachedAuth;
+  cachedAuth = getAuth(getAdminApp());
+  return cachedAuth;
 }

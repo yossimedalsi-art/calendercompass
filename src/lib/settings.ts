@@ -30,7 +30,11 @@ export interface SystemSettings {
 
 const DEFAULT_SETTINGS: SystemSettings = {
   services: [
-    { id: "1", name: "פגישת ייעוץ אישית", durationMinutes: 60, price: 300, bufferMinutes: 40 }
+    { id: "first", name: "מפגש ראשון, מיפוי והיכרות", durationMinutes: 60, price: 180, bufferMinutes: 30 },
+    { id: "personal", name: "אימון רגשי להתפתחות אישית", durationMinutes: 60, price: 350, bufferMinutes: 30 },
+    { id: "youth", name: "אימון רגשי לנוער", durationMinutes: 60, price: 350, bufferMinutes: 30 },
+    { id: "couples", name: "אימון רגשי זוגי", durationMinutes: 60, price: 350, bufferMinutes: 30 },
+    { id: "parents", name: "הדרכת הורים", durationMinutes: 60, price: 350, bufferMinutes: 30 },
   ],
   schedule: {
     0: { active: true, start: "09:00", end: "16:00" },

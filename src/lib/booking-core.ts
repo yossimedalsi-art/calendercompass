@@ -6,7 +6,13 @@ import type { SystemSettings } from "./settings";
 // Server-side mirror of the default settings (kept here so this module never
 // imports the client Firebase SDK).
 const DEFAULT_SETTINGS: SystemSettings = {
-  services: [{ id: "1", name: "פגישת ייעוץ אישית", durationMinutes: 60, price: 300, bufferMinutes: 40 }],
+  services: [
+    { id: "first", name: "מפגש ראשון, מיפוי והיכרות", durationMinutes: 60, price: 180, bufferMinutes: 30 },
+    { id: "personal", name: "אימון רגשי להתפתחות אישית", durationMinutes: 60, price: 350, bufferMinutes: 30 },
+    { id: "youth", name: "אימון רגשי לנוער", durationMinutes: 60, price: 350, bufferMinutes: 30 },
+    { id: "couples", name: "אימון רגשי זוגי", durationMinutes: 60, price: 350, bufferMinutes: 30 },
+    { id: "parents", name: "הדרכת הורים", durationMinutes: 60, price: 350, bufferMinutes: 30 },
+  ],
   schedule: {
     0: { active: true, start: "09:00", end: "16:00" },
     1: { active: true, start: "09:00", end: "16:00" },
@@ -57,7 +63,7 @@ function isWithinMinLeadTime(y: number, m: number, d: number, slotStartMin: numb
   return slotAsFakeUtcMs - israelNowAsFakeUtcMs() < MIN_LEAD_HOURS * 60 * 60 * 1000;
 }
 
-const DEFAULT_BUFFER_MINUTES = 40;
+const DEFAULT_BUFFER_MINUTES = 30;
 function bufferForDuration(durationMinutes: number, settings: SystemSettings): number {
   const matchingService = settings.services.find((s) => s.durationMinutes === durationMinutes);
   return matchingService?.bufferMinutes ?? DEFAULT_BUFFER_MINUTES;
@@ -163,6 +169,7 @@ export interface BookingInput {
   email?: string;
   topic: string;
   durationMinutes?: number;
+  serviceId?: string;
 }
 
 // Atomic booking: a per-slot lock doc guarantees one booking per slot even
@@ -181,6 +188,11 @@ export async function bookAppointment(data: BookingInput): Promise<string> {
 
   const db = getAdminDb();
   const settings = await getPublicSettings();
+  // Service name/price are resolved from server settings, never from the
+  // client, so the stored price always matches the published price.
+  const service = data.serviceId
+    ? settings.services.find((s) => s.id === data.serviceId)
+    : undefined;
 
   return db.runTransaction(async (tx) => {
     const slotRef = db.collection("slots").doc(`${date}_${time}`);
@@ -209,7 +221,11 @@ export async function bookAppointment(data: BookingInput): Promise<string> {
       topic: data.topic || "",
       date,
       time,
-      durationMinutes: data.durationMinutes || 60,
+      durationMinutes: service?.durationMinutes ?? data.durationMinutes ?? 60,
+      serviceId: service?.id ?? "",
+      serviceName: service?.name ?? "",
+      price: service?.price ?? null,
+      paymentStatus: "unpaid",
       isPrivate: false,
       createdAt: FieldValue.serverTimestamp(),
     });

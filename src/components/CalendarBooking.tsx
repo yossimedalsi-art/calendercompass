@@ -86,6 +86,7 @@ export default function CalendarBooking() {
         date: toDateStr(selectedDate),
         time: selectedTime,
         durationMinutes: selectedService.durationMinutes,
+        serviceId: selectedService.id,
         topic: `${selectedService.name} | ${formData.topic}`,
       };
 
@@ -150,7 +151,7 @@ export default function CalendarBooking() {
         <h2 className="text-3xl font-bold text-primary mb-2 font-display">הפגישה נקבעה בהצלחה!</h2>
         <p className="text-primary/70 mb-8 text-lg">
           קבענו ל-{selectedDate && format(selectedDate, "d בMMMM yyyy", { locale: he })} בשעה {selectedTime}.
-          <br/>הודעת אישור נשלחה אליך לוואטסאפ.
+          <br/>פרטי הפגישה והתשלום יישלחו אליך בהודעה לפני המפגש.
         </p>
         
         <div className="flex gap-4">

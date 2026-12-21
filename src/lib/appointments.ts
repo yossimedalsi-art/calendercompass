@@ -15,6 +15,10 @@ export interface Appointment {
   notes?: string; // Admin session notes
   isPrivate?: boolean;
   clientId?: string;
+  serviceId?: string;
+  serviceName?: string;
+  price?: number | null;
+  paymentStatus?: "unpaid" | "paid" | "not_applicable";
   createdAt?: Date;
 }
 

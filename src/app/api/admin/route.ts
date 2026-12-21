@@ -3,12 +3,17 @@ import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import { getPublicSettings } from "@/lib/booking-core";
 import type { SystemSettings } from "@/lib/settings";
+import { requireAdmin } from "@/lib/adminAuth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Admin-only: full appointment/client list + settings for the dashboard.
-export async function GET() {
+// Every handler requires a verified Firebase ID token from an allowlisted
+// Google account (see lib/adminAuth).
+export async function GET(request: Request) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     const db = getAdminDb();
     // NOTE: we sort in memory rather than with orderBy("date").orderBy("time"),
@@ -38,6 +43,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     const body = await request.json();
     const db = getAdminDb();
@@ -63,6 +70,9 @@ export async function POST(request: Request) {
             date,
             time,
             isPrivate: true,
+            serviceName: title,
+            price: 0,
+            paymentStatus: "not_applicable",
             createdAt: FieldValue.serverTimestamp(),
           });
           return apptRef.id;
@@ -98,6 +108,8 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     const body = await request.json();
     const db = getAdminDb();
@@ -126,6 +138,8 @@ export async function PATCH(request: Request) {
 // Deletes an appointment AND releases its slot lock so the time becomes
 // bookable again (without this, the slot would stay locked forever).
 export async function DELETE(request: Request) {
+  const denied = await requireAdmin(request);
+  if (denied) return denied;
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");

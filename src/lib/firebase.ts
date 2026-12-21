@@ -1,5 +1,6 @@
 import { initializeApp, getApps } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
+import { getAuth } from "firebase/auth";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -13,3 +14,10 @@ const firebaseConfig = {
 // Initialize Firebase only once
 export const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 export const db = getFirestore(app);
+// Auth is created lazily in the browser only. Creating it at import time
+// breaks server builds when public Firebase env vars are absent.
+let authInstance: ReturnType<typeof getAuth> | null = null;
+export function getClientAuth() {
+  if (!authInstance) authInstance = getAuth(app);
+  return authInstance;
+}

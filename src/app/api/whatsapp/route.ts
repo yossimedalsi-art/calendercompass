@@ -17,7 +17,7 @@ export async function POST(request: Request) {
 
     if (!token || !phoneNumberId) {
       console.warn("WhatsApp API keys are missing. Message not sent.");
-      return NextResponse.json({ success: true, warning: "Keys missing" });
+      return NextResponse.json({ success: false, sent: false, warning: "Keys missing" });
     }
 
     // Format phone number: remove non-digits, ensure country code
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
       console.warn("OWNER_WHATSAPP_PHONE is missing. Owner was not notified of the new booking.");
     }
 
-    return NextResponse.json({ success: true, data });
+    return NextResponse.json({ success: true, sent: true, data });
   } catch (error) {
     console.error("Error in WhatsApp API route:", error);
     return NextResponse.json({ success: false, error: "Internal Server Error" }, { status: 500 });

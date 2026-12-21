@@ -20,6 +20,7 @@ export async function POST(request: Request) {
       email: body.email ? String(body.email).trim() : "",
       topic: body.topic ? String(body.topic).trim() : "",
       durationMinutes: body.durationMinutes,
+      serviceId: body.serviceId ? String(body.serviceId) : undefined,
     });
 
     return NextResponse.json({ id });

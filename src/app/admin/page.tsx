@@ -6,14 +6,17 @@ import { format, parseISO } from "date-fns";
 import { he } from "date-fns/locale";
 import { Loader2, Trash2, Plus, Calendar as CalendarIcon, User, LogOut, Users, BookOpen, X, Settings as SettingsIcon, Save, ArrowUp, ArrowDown } from "lucide-react";
 import type { SystemSettings } from "@/lib/settings";
+import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User as FirebaseUser } from "firebase/auth";
+import { getClientAuth } from "@/lib/firebase";
 
 type Tab = "calendar" | "clients" | "settings";
 
 const DAYS_HE = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 
 export default function AdminDashboard() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [password, setPassword] = useState("");
+  const [user, setUser] = useState<FirebaseUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState("");
   const [activeTab, setActiveTab] = useState<Tab>("calendar");
   
   // Data state
@@ -33,22 +36,68 @@ export default function AdminDashboard() {
   const [showAddClient, setShowAddClient] = useState(false);
   const [newClient, setNewClient] = useState({ name: "", phone: "", email: "" });
 
-  const login = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (password === "yossi123") {
-      setIsAuthenticated(true);
-      fetchData();
-    } else {
-      alert("סיסמה שגויה");
+  // Google sign-in via Firebase Auth. The server verifies the ID token
+  // and the email allowlist on every /api/admin call.
+  const login = async () => {
+    setAuthError("");
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      await signInWithPopup(getClientAuth(), provider);
+    } catch (error) {
+      console.error("Google sign-in failed:", error);
+      setAuthError("הכניסה עם Google נכשלה. נסה שוב.");
     }
   };
+
+  const logout = async () => {
+    await signOut(getClientAuth()).catch(() => {});
+    setAppointments([]);
+    setClients([]);
+    setSettings(null);
+  };
+
+  // Every admin API call carries a fresh Firebase ID token. getIdToken()
+  // refreshes automatically when expired; on 401 we force one refresh.
+  const adminFetch = async (input: string, init: RequestInit = {}): Promise<Response> => {
+    const current = getClientAuth().currentUser;
+    if (!current) return new Response(null, { status: 401 });
+    const send = async (forceRefresh: boolean) => {
+      const token = await current.getIdToken(forceRefresh);
+      return fetch(input, {
+        ...init,
+        headers: { ...(init.headers || {}), Authorization: `Bearer ${token}` },
+      });
+    };
+    const res = await send(false);
+    return res.status === 401 ? send(true) : res;
+  };
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(getClientAuth(), (current) => {
+      setUser(current);
+      setAuthLoading(false);
+      if (current) {
+        fetchData();
+      } else {
+        setLoading(false);
+      }
+    });
+    return unsubscribe;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const fetchData = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin", { cache: "no-store" });
-      const data = await res.json();
+      const res = await adminFetch("/api/admin", { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 403) {
+        setAuthError("החשבון הזה לא מורשה לניהול. היכנס עם חשבון Google של יוסי.");
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "Failed to load admin data");
+      setAuthError("");
       setAppointments(Array.isArray(data.appointments) ? data.appointments : []);
       setClients(Array.isArray(data.clients) ? data.clients : []);
       setSettings(data.settings);
@@ -62,7 +111,7 @@ export default function AdminDashboard() {
   // --- Handlers ---
   const handleDeleteApt = async (id: string) => {
     if (confirm("האם אתה בטוח שברצונך למחוק פגישה/חסימה זו?")) {
-      const res = await fetch(`/api/admin?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      const res = await adminFetch(`/api/admin?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       if (!res.ok) {
         alert("שגיאה במחיקת הפגישה");
         return;
@@ -74,7 +123,7 @@ export default function AdminDashboard() {
   const handleAddPrivateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newEvent.date || !newEvent.time || !newEvent.title) return;
-    const res = await fetch("/api/admin", {
+    const res = await adminFetch("/api/admin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "private-event", ...newEvent }),
@@ -91,7 +140,7 @@ export default function AdminDashboard() {
 
   const handleSaveNote = async () => {
     if (!currentAppointment) return;
-    const res = await fetch("/api/admin", {
+    const res = await adminFetch("/api/admin", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "note", id: currentAppointment.id, notes: noteText }),
@@ -106,7 +155,7 @@ export default function AdminDashboard() {
 
   const handleAddClient = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await fetch("/api/admin", {
+    const res = await adminFetch("/api/admin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -128,7 +177,7 @@ export default function AdminDashboard() {
   const handleSaveSettings = async () => {
     if (!settings) return;
     try {
-      const res = await fetch("/api/admin", {
+      const res = await adminFetch("/api/admin", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "settings", settings }),
@@ -141,28 +190,30 @@ export default function AdminDashboard() {
   };
 
   // --- Render Login ---
-  if (!isAuthenticated) {
+  if (authLoading) {
     return (
       <div className="min-h-screen bg-primary/5 flex items-center justify-center p-4">
-        <form onSubmit={login} className="bg-white p-8 rounded-2xl shadow-lg w-full max-w-md flex flex-col gap-6">
+        <Loader2 className="w-12 h-12 animate-spin text-primary/30" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-primary/5 flex items-center justify-center p-4">
+        <div className="bg-white p-8 rounded-2xl shadow-lg w-full max-w-md flex flex-col gap-6">
           <div className="text-center">
             <div className="w-16 h-16 bg-primary text-accent rounded-full flex items-center justify-center mx-auto mb-4">
               <User className="w-8 h-8" />
             </div>
             <h1 className="text-2xl font-bold text-primary font-display">כניסת מנהל</h1>
+            <p className="text-primary/60 text-sm mt-2">הכניסה עם חשבון Google של יוסי בלבד</p>
           </div>
-          <input 
-            type="password" 
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="סיסמה (yossi123)"
-            className="w-full p-4 rounded-xl border border-primary/20 focus:border-accent outline-none text-center"
-            dir="ltr"
-          />
-          <button type="submit" className="w-full py-4 bg-primary text-white rounded-xl font-bold hover:bg-primary/90 transition-all">
-            היכנס
+          {authError && <p className="text-red-600 text-sm text-center">{authError}</p>}
+          <button onClick={login} className="w-full py-4 bg-primary text-white rounded-xl font-bold hover:bg-primary/90 transition-all">
+            כניסה עם Google
           </button>
-        </form>
+        </div>
       </div>
     );
   }
@@ -202,13 +253,20 @@ export default function AdminDashboard() {
           </button>
         </div>
 
-        <button onClick={() => setIsAuthenticated(false)} className="mt-auto flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white transition-colors">
+        <p className="mt-auto px-4 pb-2 text-white/60 text-sm" dir="ltr">{user.email}</p>
+        <button onClick={logout} className="flex items-center gap-3 px-4 py-3 text-white/70 hover:text-white transition-colors">
           <LogOut className="w-5 h-5" /> יציאה
         </button>
       </div>
 
       {/* Main Content */}
       <div className="flex-1 p-6 md:p-10 overflow-y-auto">
+        {authError && (
+          <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-4 mb-6 flex items-center justify-between gap-4">
+            <span>{authError}</span>
+            <button onClick={logout} className="font-bold shrink-0">יציאה והחלפת חשבון</button>
+          </div>
+        )}
         
         {loading ? (
           <div className="flex justify-center items-center h-full">
@@ -434,7 +492,7 @@ export default function AdminDashboard() {
                       <button 
                         onClick={() => {
                           const newSettings = {...settings};
-                          newSettings.services.push({ id: Date.now().toString(), name: "שירות חדש", durationMinutes: 60, price: 0 });
+                          newSettings.services.push({ id: Date.now().toString(), name: "שירות חדש", durationMinutes: 60, price: 350, bufferMinutes: 30 });
                           setSettings(newSettings);
                         }}
                         className="text-sm flex items-center gap-1 text-accent font-bold hover:underline"
