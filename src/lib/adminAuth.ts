@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createVerify } from "crypto";
 
 // Server-only admin auth via Firebase Auth (Google sign-in).
 // The browser signs in with Google and sends the Firebase ID token as
@@ -40,22 +41,29 @@ export function isAllowedAdmin(
 }
 
 async function verifyIdToken(token: string): Promise<DecodedAdminClaims | null> {
-  const res = await fetch(
-    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`,
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  const decode = (part: string) =>
+    JSON.parse(Buffer.from(part.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
+  const header = decode(parts[0]);
+  const claims = decode(parts[1]) as DecodedAdminClaims & { exp?: number };
+  if (header.alg !== "RS256" || !header.kid) return null;
+  const certsRes = await fetch(
+    "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com",
     { cache: "no-store" }
   );
-  if (!res.ok) return null;
-  const claims = (await res.json()) as DecodedAdminClaims;
-  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-  if (projectId && claims.aud !== projectId) return null;
-  if (
-    claims.iss !== "https://securetoken.google.com/" + projectId &&
-    claims.iss !== "accounts.google.com" &&
-    claims.iss !== "https://accounts.google.com"
-  ) {
-    return null;
-  }
-  if (claims.exp && Number(claims.exp) * 1000 < Date.now()) return null;
+  if (!certsRes.ok) return null;
+  const certs = (await certsRes.json()) as Record<string, string>;
+  const cert = certs[header.kid];
+  if (!cert) return null;
+  const verifier = createVerify("RSA-SHA256");
+  verifier.update(`${parts[0]}.${parts[1]}`);
+  const signature = Buffer.from(parts[2].replace(/-/g, "+").replace(/_/g, "/"), "base64");
+  if (!verifier.verify(cert, signature)) return null;
+  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "seocompasss";
+  if (claims.aud !== projectId) return null;
+  if (claims.iss !== `https://securetoken.google.com/${projectId}`) return null;
+  if (!claims.exp || Number(claims.exp) * 1000 < Date.now()) return null;
   return claims;
 }
 
