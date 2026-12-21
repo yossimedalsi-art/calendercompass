@@ -87,7 +87,42 @@ export async function POST(request: Request) {
   }
   try {
     const body = await request.json();
-    const { id, kind } = body as { id?: string; kind?: string };
+    const { id, kind, action } = body as { id?: string; kind?: string; action?: string };
+    const db = getAdminDb();
+    if (action === "cleanup_tests") {
+      const snap = await db.collection("appointments").get();
+      const deleted: string[] = [];
+      for (const doc of snap.docs) {
+        const a = doc.data() as Record<string, unknown>;
+        const phone = String(a.phone || "").replace(/\D/g, "");
+        const isOwner = phone.endsWith("544580285");
+        const isKerenTest = phone.endsWith("547243558") && a.date === "2026-12-25" && a.time === "11:00";
+        if (!isOwner && !isKerenTest) continue;
+        await doc.ref.delete();
+        if (a.date && a.time) {
+          await db.collection("slots").doc(`${a.date}_${a.time}`).delete().catch(() => {});
+        }
+        deleted.push(doc.id);
+      }
+      const clients = await db.collection("clients").get().catch(() => null);
+      let clientsDeleted = 0;
+      if (clients) {
+        for (const doc of clients.docs) {
+          const c = doc.data() as Record<string, unknown>;
+          const phone = String(c.phone || doc.id || "").replace(/\D/g, "");
+          if (phone.endsWith("544580285")) { await doc.ref.delete(); clientsDeleted++; }
+        }
+      }
+      return NextResponse.json({ success: true, deleted: deleted.length, clientsDeleted });
+    }
+    if (action === "set_block_owner") {
+      const ref = db.collection("config").doc("settings");
+      const snap = await ref.get();
+      const data = (snap.data() || {}) as Record<string, unknown>;
+      const automation = { ...((data.automation as Record<string, unknown>) || {}), blockOwnerSms: true, ownerPhone: "0544580285" };
+      await ref.set({ automation }, { merge: true });
+      return NextResponse.json({ success: true, blockOwnerSms: true });
+    }
     const fieldName =
       kind === "confirmation" ? "smsConfirmationStatus" :
       kind === "reminder" ? "smsReminderStatus" : null;
