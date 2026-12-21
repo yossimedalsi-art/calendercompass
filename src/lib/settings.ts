@@ -22,10 +22,16 @@ export interface ContactInfo {
   address?: string;
 }
 
+export interface PaymentInfo {
+  bitLink?: string;
+  payboxLink?: string;
+}
+
 export interface SystemSettings {
   services: Service[];
   schedule: Record<number, DaySchedule>; // 0 = Sunday, 1 = Monday, etc.
   contact?: ContactInfo;
+  payment?: PaymentInfo;
 }
 
 const DEFAULT_SETTINGS: SystemSettings = {

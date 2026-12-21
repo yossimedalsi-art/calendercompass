@@ -644,6 +644,42 @@ export default function AdminDashboard() {
                     </div>
                   </section>
 
+                  {/* Payment Info */}
+                  <section>
+                    <h3 className="text-xl font-bold text-primary mb-4 border-b border-gray-100 pb-2">תשלום</h3>
+                    <p className="text-sm text-primary/60 mb-6">קישורי התשלום שיישלחו ללקוח בהודעת האישור והתזכורת, ויופיעו במסך סיום הקביעה.</p>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div>
+                        <span className="text-xs text-primary/50 mb-1 block">קישור ביט</span>
+                        <input
+                          type="url"
+                          value={settings.payment?.bitLink || ""}
+                          onChange={(e) => {
+                            const newSettings = {...settings, payment: {...settings.payment, bitLink: e.target.value}};
+                            setSettings(newSettings);
+                          }}
+                          className="w-full p-2 rounded-lg border border-gray-200 outline-none"
+                          dir="ltr"
+                          placeholder="https://www.bitpay.co.il/app/me/..."
+                        />
+                      </div>
+                      <div>
+                        <span className="text-xs text-primary/50 mb-1 block">קישור פייבוקס</span>
+                        <input
+                          type="url"
+                          value={settings.payment?.payboxLink || ""}
+                          onChange={(e) => {
+                            const newSettings = {...settings, payment: {...settings.payment, payboxLink: e.target.value}};
+                            setSettings(newSettings);
+                          }}
+                          className="w-full p-2 rounded-lg border border-gray-200 outline-none"
+                          dir="ltr"
+                          placeholder="https://..."
+                        />
+                      </div>
+                    </div>
+                  </section>
+
                   {/* Contact Info */}
                   <section>
                     <h3 className="text-xl font-bold text-primary mb-4 border-b border-gray-100 pb-2">פרטי התקשרות</h3>

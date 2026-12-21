@@ -151,8 +151,27 @@ export default function CalendarBooking() {
         <h2 className="text-3xl font-bold text-primary mb-2 font-display">הפגישה נקבעה בהצלחה!</h2>
         <p className="text-primary/70 mb-8 text-lg">
           קבענו ל-{selectedDate && format(selectedDate, "d בMMMM yyyy", { locale: he })} בשעה {selectedTime}.
-          <br/>פרטי הפגישה והתשלום יישלחו אליך בהודעה לפני המפגש.
+          <br/>אפשר לבטל או לשנות מועד ללא עלות עד 24 שעות לפני המפגש. ביטול מאוחר יותר יחויב במחיר המפגש המלא.
         </p>
+
+        {(settings?.payment?.bitLink || settings?.payment?.payboxLink) && selectedService && selectedService.price > 0 && (
+          <div className="mb-8 p-6 bg-primary/5 rounded-2xl w-full max-w-md">
+            <p className="text-primary font-bold mb-1">עלות המפגש: {selectedService.price} ₪</p>
+            <p className="text-primary/60 text-sm mb-4">התשלום לפני המפגש, בביט או בפייבוקס.</p>
+            <div className="flex gap-3 justify-center flex-wrap">
+              {settings.payment?.bitLink && (
+                <a href={settings.payment.bitLink} target="_blank" rel="noopener noreferrer" className="px-6 py-3 bg-accent text-white font-bold rounded-xl hover:opacity-90 transition-opacity">
+                  תשלום בביט
+                </a>
+              )}
+              {settings.payment?.payboxLink && (
+                <a href={settings.payment.payboxLink} target="_blank" rel="noopener noreferrer" className="px-6 py-3 bg-primary text-white font-bold rounded-xl hover:opacity-90 transition-opacity">
+                  תשלום בפייבוקס
+                </a>
+              )}
+            </div>
+          </div>
+        )}
         
         <div className="flex gap-4">
           <a href={calendarLink} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 px-6 py-3 bg-blue-50 text-blue-600 font-bold rounded-xl hover:bg-blue-100 transition-colors">
