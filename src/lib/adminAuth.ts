@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdminAuth } from "@/lib/firebaseAdmin";
+import { getAdminApp } from "@/lib/firebaseAdmin";
 
 // Server-only admin auth via Firebase Auth (Google sign-in).
 // The browser signs in with Google and sends the Firebase ID token as
@@ -41,7 +41,8 @@ export async function requireAdmin(request: Request): Promise<NextResponse | nul
   }
   let decoded: DecodedAdminClaims;
   try {
-    decoded = await getAdminAuth().verifyIdToken(auth.slice(7).trim());
+    const { getAuth } = await import("firebase-admin/auth");
+    decoded = await getAuth(getAdminApp()).verifyIdToken(auth.slice(7).trim());
   } catch {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
