@@ -29,6 +29,8 @@ export default function AdminDashboard() {
   const [showAddEvent, setShowAddEvent] = useState(false);
   const [showBookClient, setShowBookClient] = useState(false);
   const [bookClient, setBookClient] = useState({ clientId: "", name: "", phone: "", date: "", time: "", serviceId: "" });
+  const [bookSlots, setBookSlots] = useState<{ time: string; available: boolean }[]>([]);
+  const [bookSlotsLoading, setBookSlotsLoading] = useState(false);
   const [newEvent, setNewEvent] = useState({ date: "", time: "", title: "" });
   
   const [showNoteModal, setShowNoteModal] = useState(false);
@@ -138,6 +140,17 @@ export default function AdminDashboard() {
     setShowAddEvent(false);
     setNewEvent({ date: "", time: "", title: "" });
     fetchData();
+  };
+
+  const loadBookSlots = async (date: string) => {
+    if (!date) { setBookSlots([]); return; }
+    setBookSlotsLoading(true);
+    try {
+      const res = await fetch(`/api/availability?date=${date}&duration=60`);
+      const data = await res.json();
+      setBookSlots(Array.isArray(data.allSlots) ? data.allSlots : []);
+    } catch { setBookSlots([]); }
+    setBookSlotsLoading(false);
   };
 
   const handleBookClient = async (e: React.FormEvent) => {
@@ -366,7 +379,7 @@ export default function AdminDashboard() {
                     </div>
                     <div className="w-44">
                       <label className="block text-sm font-medium text-primary mb-1">תאריך</label>
-                      <input type="date" required value={bookClient.date} onChange={e => setBookClient({...bookClient, date: e.target.value})} className="w-full p-3 rounded-xl border border-white" dir="ltr" />
+                      <input type="date" required value={bookClient.date} onChange={e => { setBookClient({...bookClient, date: e.target.value, time: ""}); loadBookSlots(e.target.value); }} className="w-full p-3 rounded-xl border border-white" dir="ltr" />
                     </div>
                     <div className="w-32">
                       <label className="block text-sm font-medium text-primary mb-1">שעה</label>
@@ -375,6 +388,23 @@ export default function AdminDashboard() {
                     <button type="submit" className="px-6 py-3 bg-primary text-white font-bold rounded-xl hover:bg-primary/90 h-[50px]">
                       קבע ושלח אישור SMS
                     </button>
+                    {bookClient.date && (
+                      <div className="w-full">
+                        <p className="text-sm font-medium text-primary mb-2">שעות ביום שנבחר, לחץ על שעה פנויה</p>
+                        {bookSlotsLoading ? <p className="text-sm text-primary/60">טוען שעות...</p> :
+                         bookSlots.length === 0 ? <p className="text-sm text-primary/60">אין שעות ביום הזה, היום סגור או מלא.</p> : (
+                          <div className="flex flex-wrap gap-2">
+                            {bookSlots.map((s) => (
+                              <button key={s.time} type="button" disabled={!s.available}
+                                onClick={() => setBookClient({ ...bookClient, time: s.time })}
+                                className={`px-4 py-2 rounded-xl border font-bold ${!s.available ? "bg-primary/5 text-primary/35 border-transparent cursor-not-allowed" : bookClient.time === s.time ? "bg-primary text-white border-primary" : "bg-white text-primary border-primary/20 hover:border-primary"}`}>
+                                {s.time}{!s.available && <span className="block text-xs font-normal">תפוס</span>}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </form>
                 )}
 
