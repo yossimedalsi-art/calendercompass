@@ -73,6 +73,16 @@ export default function CalendarBooking() {
   const prevMonth = () => setCurrentDate(subMonths(currentDate, 1));
   const nextMonth = () => setCurrentDate(addMonths(currentDate, 1));
 
+  // WhatsApp fallback for visitors who cannot find a suitable time.
+  // Uses the public contact phone from settings; hidden when not set.
+  const whatsappLink = (() => {
+    const raw = settings?.contact?.phone?.replace(/\D/g, "") || "";
+    if (!raw) return null;
+    const intl = raw.startsWith("972") ? raw : raw.startsWith("0") ? `972${raw.slice(1)}` : raw;
+    const text = encodeURIComponent("היי יוסי, לא מצאתי שעה פנויה שמתאימה לי ביומן. אפשר לתאם פגישה בזמן אחר?");
+    return `https://wa.me/${intl}?text=${text}`;
+  })();
+
   const handleBooking = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDate || !selectedTime || !selectedService) return;
@@ -284,6 +294,16 @@ export default function CalendarBooking() {
               );
             })}
           </div>
+
+          {whatsappLink && step === "calendar" && (
+            <p className="text-center text-sm text-primary/60 mt-6">
+              לא מצאת שעה שמתאימה לך?{" "}
+              <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="text-green-700 font-bold hover:underline">
+                כתוב לי בוואטסאפ
+              </a>{" "}
+              ונמצא זמן אחר.
+            </p>
+          )}
         </div>
       )}
 
@@ -301,7 +321,17 @@ export default function CalendarBooking() {
                 <Loader2 className="w-8 h-8 animate-spin" />
               </div>
             ) : availableTimes.length === 0 ? (
-              <div className="text-center text-primary/60 py-8">אין שעות פנויות ביום זה.</div>
+              <div className="text-center text-primary/60 py-8">
+                אין שעות פנויות ביום זה.
+                {whatsappLink && (
+                  <>
+                    <br />
+                    <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="inline-block mt-4 px-5 py-3 bg-green-600 text-white font-bold rounded-xl hover:bg-green-700 transition-colors">
+                      לא מצאת שעה מתאימה? כתוב לי בוואטסאפ
+                    </a>
+                  </>
+                )}
+              </div>
             ) : (
               availableTimes.map((time) => {
                 const isTimePast = selectedDate && isToday(selectedDate) ? (() => {
