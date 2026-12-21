@@ -121,6 +121,30 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ success: true });
     }
 
+    if (body.action === "sms-status") {
+      const { id, field, status } = body;
+      const fieldName =
+        field === "confirmation" ? "smsConfirmationStatus" :
+        field === "reminder" ? "smsReminderStatus" : null;
+      if (!id || !fieldName || !["pending", "sent", "failed", "blocked_owner"].includes(status)) {
+        return NextResponse.json({ error: "Missing or invalid sms status" }, { status: 400 });
+      }
+      await db.collection("appointments").doc(id).update({
+        [fieldName]: status,
+        [`${fieldName}At`]: FieldValue.serverTimestamp(),
+      });
+      return NextResponse.json({ success: true });
+    }
+
+    if (body.action === "payment-status") {
+      const { id, status } = body;
+      if (!id || !["paid", "unpaid"].includes(status)) {
+        return NextResponse.json({ error: "Missing or invalid payment status" }, { status: 400 });
+      }
+      await db.collection("appointments").doc(id).update({ paymentStatus: status });
+      return NextResponse.json({ success: true });
+    }
+
     if (body.action === "settings") {
       const settings = body.settings as SystemSettings;
       if (!settings) return NextResponse.json({ error: "Missing settings" }, { status: 400 });

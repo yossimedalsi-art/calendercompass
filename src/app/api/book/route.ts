@@ -12,7 +12,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "חסרים פרטים נדרשים" }, { status: 400 });
     }
 
-    const id = await bookAppointment({
+    const result = await bookAppointment({
       date: body.date,
       time: body.time,
       name: String(body.name).trim(),
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
       serviceId: body.serviceId ? String(body.serviceId) : undefined,
     });
 
-    return NextResponse.json({ id });
+    return NextResponse.json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
     if (message === "SLOT_TAKEN") {

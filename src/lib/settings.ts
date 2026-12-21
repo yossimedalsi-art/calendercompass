@@ -27,11 +27,18 @@ export interface PaymentInfo {
   payboxLink?: string;
 }
 
+export interface AutomationInfo {
+  // When true, bookings made with Yossi's own contact phone get no SMS.
+  // Leave false for the first external test booking, then turn on.
+  blockOwnerSms?: boolean;
+}
+
 export interface SystemSettings {
   services: Service[];
   schedule: Record<number, DaySchedule>; // 0 = Sunday, 1 = Monday, etc.
   contact?: ContactInfo;
   payment?: PaymentInfo;
+  automation?: AutomationInfo;
 }
 
 const DEFAULT_SETTINGS: SystemSettings = {

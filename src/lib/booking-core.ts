@@ -172,10 +172,43 @@ export interface BookingInput {
   serviceId?: string;
 }
 
+// Normalize an Israeli phone to local 05xxxxxxxx form so the same person
+// is recognized whether they typed 054..., +97254... or 97254... with
+// spaces or dashes. Returns "" when there are no digits.
+export function normalizePhone(raw: string): string {
+  const digits = (raw || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("972") && digits.length >= 11) return `0${digits.slice(3)}`;
+  return digits;
+}
+
+function phoneVariants(normalized: string): string[] {
+  if (!normalized) return [];
+  const intl = normalized.startsWith("0") ? `972${normalized.slice(1)}` : normalized;
+  return Array.from(new Set([normalized, intl, `+${intl}`]));
+}
+
+export interface BookingResult {
+  id: string;
+  price: number;
+  isNewClient: boolean;
+  smsConfirmationStatus: "pending" | "blocked_owner";
+}
+
 // Atomic booking: a per-slot lock doc guarantees one booking per slot even
 // under concurrent requests. The appointment itself gets an unguessable random
 // id (used for the cancel link).
-export async function bookAppointment(data: BookingInput): Promise<string> {
+//
+// Price is decided by client history, not by which service was clicked
+// (Yossi, 2026-12-21): a first-time phone number gets the reduced first
+// meeting price, a phone already in the client base or with a previous
+// appointment gets the regular price. This also stops a returning client
+// from rebooking the reduced first meeting.
+//
+// Every booking is queued for SMS confirmation and a reminder exactly
+// 24 hours before, unless it was made with Yossi's own phone and owner
+// blocking is turned on in settings (kept off for the first test booking).
+export async function bookAppointment(data: BookingInput): Promise<BookingResult> {
   const { date, time } = data;
   if (!date || !time || !data.name || !data.phone) {
     throw new Error("INVALID_INPUT");
@@ -188,17 +221,45 @@ export async function bookAppointment(data: BookingInput): Promise<string> {
 
   const db = getAdminDb();
   const settings = await getPublicSettings();
-  // Service name/price are resolved from server settings, never from the
-  // client, so the stored price always matches the published price.
+  // Service name is resolved from server settings, never from the client.
   const service = data.serviceId
     ? settings.services.find((s) => s.id === data.serviceId)
     : undefined;
+
+  const phone = normalizePhone(data.phone);
+  const variants = phoneVariants(phone);
+  const ownerPhone = normalizePhone(settings.contact?.phone || "");
+  const isOwner = Boolean(phone && ownerPhone && phone === ownerPhone);
+  const smsBlocked = isOwner && settings.automation?.blockOwnerSms === true;
+  const smsStatus = smsBlocked ? "blocked_owner" : "pending";
+
+  const firstPrice = settings.services.find((s) => s.id === "first")?.price ?? 180;
+  const regularPrice =
+    service && service.id !== "first"
+      ? service.price
+      : settings.services.find((s) => s.id === "personal")?.price ?? 350;
 
   return db.runTransaction(async (tx) => {
     const slotRef = db.collection("slots").doc(`${date}_${time}`);
     const dayApptsSnap = await tx.get(db.collection("appointments").where("date", "==", date));
     const slotSnap = await tx.get(slotRef);
     if (slotSnap.exists) throw new Error("SLOT_TAKEN");
+
+    // Client history by phone, in every format it may have been stored.
+    let existingClientId: string | null = null;
+    let hasPreviousAppointment = false;
+    if (variants.length > 0) {
+      const [clientSnap, historySnap] = await Promise.all([
+        tx.get(db.collection("clients").where("phone", "in", variants)),
+        tx.get(db.collection("appointments").where("phone", "in", variants)),
+      ]);
+      if (!clientSnap.empty) existingClientId = clientSnap.docs[0].id;
+      hasPreviousAppointment = historySnap.docs.some(
+        (doc) => doc.data().isPrivate !== true
+      );
+    }
+    const isNewClient = !existingClientId && !hasPreviousAppointment;
+    const price = isNewClient ? firstPrice : regularPrice;
 
     // Re-check the buffer against same-day appointments inside the
     // transaction itself — relying on the client's last-loaded availability
@@ -212,11 +273,23 @@ export async function bookAppointment(data: BookingInput): Promise<string> {
       throw new Error("SLOT_TAKEN");
     }
 
+    let clientId = existingClientId;
+    if (!clientId && phone) {
+      const clientRef = db.collection("clients").doc();
+      tx.set(clientRef, {
+        name: data.name,
+        phone,
+        email: data.email || "",
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      clientId = clientRef.id;
+    }
+
     const apptRef = db.collection("appointments").doc();
     tx.set(slotRef, { apptId: apptRef.id, date, time, createdAt: FieldValue.serverTimestamp() });
     tx.set(apptRef, {
       name: data.name,
-      phone: data.phone,
+      phone: phone || data.phone,
       email: data.email || "",
       topic: data.topic || "",
       date,
@@ -224,11 +297,15 @@ export async function bookAppointment(data: BookingInput): Promise<string> {
       durationMinutes: service?.durationMinutes ?? data.durationMinutes ?? 60,
       serviceId: service?.id ?? "",
       serviceName: service?.name ?? "",
-      price: service?.price ?? null,
+      price,
+      isNewClient,
+      clientId,
       paymentStatus: "unpaid",
+      smsConfirmationStatus: smsStatus,
+      smsReminderStatus: smsStatus,
       isPrivate: false,
       createdAt: FieldValue.serverTimestamp(),
     });
-    return apptRef.id;
+    return { id: apptRef.id, price, isNewClient, smsConfirmationStatus: smsStatus };
   });
 }

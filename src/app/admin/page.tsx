@@ -153,6 +153,32 @@ export default function AdminDashboard() {
     fetchData();
   };
 
+  const handleMarkSmsSent = async (id: string, field: "confirmation" | "reminder") => {
+    const res = await adminFetch("/api/admin", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "sms-status", id, field, status: "sent" }),
+    });
+    if (!res.ok) { alert("שגיאה בסימון ה-SMS"); return; }
+    fetchData();
+  };
+
+  const handleTogglePaid = async (apt: any) => {
+    const res = await adminFetch("/api/admin", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "payment-status", id: apt.id, status: apt.paymentStatus === "paid" ? "unpaid" : "paid" }),
+    });
+    if (!res.ok) { alert("שגיאה בעדכון התשלום"); return; }
+    fetchData();
+  };
+
+  const smsLabel = (status?: string) =>
+    status === "sent" ? "נשלח" :
+    status === "pending" ? "ממתין לשליחה" :
+    status === "blocked_owner" ? "חסום למספר של יוסי" :
+    status === "failed" ? "נכשל" : "לא הוגדר";
+
   const handleAddClient = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await adminFetch("/api/admin", {
@@ -323,6 +349,12 @@ export default function AdminDashboard() {
                           <td className="py-4 px-4">
                             <div className={`font-bold ${apt.isPrivate ? 'text-orange-600' : 'text-primary'}`}>{apt.name}</div>
                             {!apt.isPrivate && <div className="text-sm text-primary/60" dir="ltr">{apt.phone}</div>}
+                            {!apt.isPrivate && (
+                              <div className="text-xs text-primary/60 mt-1">
+                                {apt.price != null && <span>{apt.price} ₪{apt.isNewClient ? " · לקוח חדש" : " · לקוח קבוע"} · </span>}
+                                <span>אישור SMS: {smsLabel(apt.smsConfirmationStatus)} · תזכורת: {smsLabel(apt.smsReminderStatus)} · תשלום: {apt.paymentStatus === "paid" ? "שולם" : "טרם שולם"}</span>
+                              </div>
+                            )}
                           </td>
                           <td className="py-4 px-4 text-primary/70 max-w-[200px] truncate" title={apt.topic}>{apt.topic}</td>
                           <td className="py-4 px-4 flex items-center justify-center gap-2">
@@ -333,6 +365,21 @@ export default function AdminDashboard() {
                                 title={apt.notes ? "צפה בסיכום" : "הוסף סיכום"}
                               >
                                 <BookOpen className="w-4 h-4" />
+                              </button>
+                            )}
+                            {!apt.isPrivate && apt.smsConfirmationStatus === "pending" && (
+                              <button onClick={() => handleMarkSmsSent(apt.id, "confirmation")} className="px-2 py-1 text-xs rounded-lg bg-green-100 text-green-700 hover:bg-green-200 transition-colors" title="סמן אישור SMS נשלח">
+                                סמן אישור SMS נשלח
+                              </button>
+                            )}
+                            {!apt.isPrivate && apt.smsReminderStatus === "pending" && (
+                              <button onClick={() => handleMarkSmsSent(apt.id, "reminder")} className="px-2 py-1 text-xs rounded-lg bg-green-100 text-green-700 hover:bg-green-200 transition-colors" title="סמן תזכורת SMS נשלחה">
+                                סמן תזכורת SMS נשלחה
+                              </button>
+                            )}
+                            {!apt.isPrivate && (
+                              <button onClick={() => handleTogglePaid(apt)} className="px-2 py-1 text-xs rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors" title="סמן שולם או טרם שולם">
+                                {apt.paymentStatus === "paid" ? "סמן טרם שולם" : "סמן שולם"}
                               </button>
                             )}
                             <button onClick={() => handleDeleteApt(apt.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="מחק">
@@ -678,6 +725,22 @@ export default function AdminDashboard() {
                         />
                       </div>
                     </div>
+                  </section>
+
+                  {/* SMS Automation */}
+                  <section>
+                    <h3 className="text-xl font-bold text-primary mb-4 border-b border-gray-100 pb-2">אוטומציית SMS</h3>
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={settings.automation?.blockOwnerSms === true}
+                        onChange={(e) => setSettings({...settings, automation: {...settings.automation, blockOwnerSms: e.target.checked}})}
+                        className="mt-1 w-5 h-5"
+                      />
+                      <span className="text-sm text-primary/70">
+                        חסום SMS למספר הטלפון שלי. להשאיר כבוי בבדיקה החיצונית הראשונה, כדי לראות שהאישור מגיע, ולהדליק אחרי הבדיקה.
+                      </span>
+                    </label>
                   </section>
 
                   {/* Contact Info */}

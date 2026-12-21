@@ -29,6 +29,10 @@ export default function CalendarBooking() {
 
   // Form state
   const [formData, setFormData] = useState({ name: "", phone: "", email: "", topic: "" });
+  // Price actually charged, decided server-side by client history:
+  // first-time phone 180, returning client 350.
+  const [bookedPrice, setBookedPrice] = useState<number | null>(null);
+  const [smsQueued, setSmsQueued] = useState(false);
 
   // Local (Asia/Jerusalem) date string — avoids the toISOString() UTC day-shift bug.
   const toDateStr = (d: Date) => format(d, "yyyy-MM-dd");
@@ -121,13 +125,8 @@ export default function CalendarBooking() {
         throw new Error(data.error || "Booking failed");
       }
 
-      // Confirmation WhatsApp (best-effort; does not block success).
-      fetch("/api/whatsapp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...payload, id: data.id }),
-      }).catch(() => {});
-
+      setBookedPrice(typeof data.price === "number" ? data.price : selectedService.price);
+      setSmsQueued(data.smsConfirmationStatus === "pending");
       setStep("success");
     } catch (error) {
       console.error(error);
@@ -162,11 +161,12 @@ export default function CalendarBooking() {
         <p className="text-primary/70 mb-8 text-lg">
           קבענו ל-{selectedDate && format(selectedDate, "d בMMMM yyyy", { locale: he })} בשעה {selectedTime}.
           <br/>אפשר לבטל או לשנות מועד ללא עלות עד 24 שעות לפני המפגש. ביטול מאוחר יותר יחויב במחיר המפגש המלא.
+          {smsQueued && <><br/>אישור הפגישה יישלח ב-SMS למספר שהזנת, ותזכורת תישלח 24 שעות לפני המפגש.</>}
         </p>
 
         {(settings?.payment?.bitLink || settings?.payment?.payboxLink) && selectedService && selectedService.price > 0 && (
           <div className="mb-8 p-6 bg-primary/5 rounded-2xl w-full max-w-md">
-            <p className="text-primary font-bold mb-1">עלות המפגש: {selectedService.price} ₪</p>
+            <p className="text-primary font-bold mb-1">עלות המפגש: {bookedPrice ?? selectedService.price} ₪</p>
             <p className="text-primary/60 text-sm mb-4">התשלום לפני המפגש, בביט או בפייבוקס.</p>
             <div className="flex gap-3 justify-center flex-wrap">
               {settings.payment?.bitLink && (
