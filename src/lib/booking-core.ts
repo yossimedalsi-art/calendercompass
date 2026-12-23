@@ -2,6 +2,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb } from "./firebaseAdmin";
 import { isShabbatOrHoliday } from "./hebcal";
 import type { SystemSettings } from "./settings";
+import type { BookingLanguage } from "./booking-language";
 
 // Server-side mirror of the default settings (kept here so this module never
 // imports the client Firebase SDK).
@@ -204,6 +205,7 @@ export interface BookingInput {
   topic: string;
   durationMinutes?: number;
   serviceId?: string;
+  language?: BookingLanguage;
   bypassLeadTime?: boolean; // admin booking a follow-up for a client
 }
 
@@ -333,6 +335,7 @@ export async function bookAppointment(data: BookingInput): Promise<BookingResult
       durationMinutes: service?.durationMinutes ?? data.durationMinutes ?? 60,
       serviceId: service?.id ?? "",
       serviceName: service?.name ?? "",
+      language: data.language === "en" ? "en" : "he",
       price,
       isNewClient,
       clientId,

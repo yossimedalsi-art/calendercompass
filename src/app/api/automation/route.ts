@@ -59,6 +59,7 @@ export async function GET(request: Request) {
         date,
         time,
         serviceName: a.serviceName || a.topic || "",
+        language: a.language === "en" ? "en" : "he",
         price: a.price ?? null,
         paymentStatus: a.paymentStatus || "unpaid",
         isNewClient: a.isNewClient ?? null,

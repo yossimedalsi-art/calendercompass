@@ -4,6 +4,7 @@ import { db } from "./firebase";
 export interface Service {
   id: string;
   name: string;
+  nameEn?: string;
   durationMinutes: number;
   price: number;
   bufferMinutes?: number;
