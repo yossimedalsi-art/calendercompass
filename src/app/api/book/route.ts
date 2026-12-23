@@ -21,6 +21,7 @@ export async function POST(request: Request) {
       topic: body.topic ? String(body.topic).trim() : "",
       durationMinutes: body.durationMinutes,
       serviceId: body.serviceId ? String(body.serviceId) : undefined,
+      language: body.language === "en" ? "en" : "he",
     });
 
     return NextResponse.json(result);
@@ -28,13 +29,13 @@ export async function POST(request: Request) {
     const message = error instanceof Error ? error.message : "";
     if (message === "SLOT_TAKEN") {
       return NextResponse.json(
-        { error: "השעה הזו נתפסה זה עתה. בחר/י שעה אחרת." },
+        { code: "SLOT_TAKEN", error: "השעה הזו נתפסה זה עתה. בחר/י שעה אחרת." },
         { status: 409 }
       );
     }
     if (message === "TOO_SOON") {
       return NextResponse.json(
-        { error: "יש לקבוע פגישה לפחות 24 שעות מראש. בחר/י שעה מאוחרת יותר." },
+        { code: "TOO_SOON", error: "יש לקבוע פגישה לפחות 24 שעות מראש. בחר/י שעה מאוחרת יותר." },
         { status: 409 }
       );
     }

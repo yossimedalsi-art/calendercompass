@@ -1,28 +1,17 @@
-export function getGoogleCalendarLink(date: string, time: string, title: string, details: string): string {
-  // Parse date and time
-  const [year, month, day] = date.split('-');
-  const [hour, minute] = time.split(':');
-  
-  // Create Date object in local time
-  const startObj = new Date(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute));
-  
-  // Calculate end time (assuming 1 hour meeting)
-  const endObj = new Date(startObj.getTime() + 60 * 60 * 1000);
-  
-  // Format to YYYYMMDDTHHmmssZ (UTC)
-  const formatTime = (d: Date) => {
-    return d.toISOString().replace(/-|:|\.\d\d\d/g, '');
-  };
-
-  const startTimeStr = formatTime(startObj);
-  const endTimeStr = formatTime(endObj);
-
+export function getGoogleCalendarLink(date: string, time: string, title: string, details: string, durationMinutes = 60): string {
+  // Booking slots are Israel wall-clock times, not the visitor's local timezone.
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+  // Format floating wall-clock timestamps using UTC solely for calendar math.
+  const start = new Date(Date.UTC(year, month - 1, day, hour, minute));
+  const end = new Date(start.getTime() + durationMinutes * 60000);
+  const formatTime = (value: Date) => value.toISOString().slice(0, 19).replace(/[-:]/g, "");
   const params = new URLSearchParams({
-    action: 'TEMPLATE',
+    action: "TEMPLATE",
     text: title,
-    details: details,
-    dates: `${startTimeStr}/${endTimeStr}`,
+    details,
+    dates: `${formatTime(start)}/${formatTime(end)}`,
+    ctz: "Asia/Jerusalem",
   });
-
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
